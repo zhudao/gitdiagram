@@ -73,7 +73,7 @@ Optional browser analytics:
 Optional explainer videos, operator dashboard and live presence:
 
 - `VIDEO_EXPLAINER_ENABLED=1` and `NEXT_PUBLIC_VIDEO_EXPLAINER=1` turn videos on. They need `OPENAI_API_KEY` (GPT-6.2 Sol and whisper-1) and `OPENROUTER_API_KEY` (the voice), plus `ANTHROPIC_API_KEY` while a configured video model is a Claude model (the default).
-- `VIDEO_ADMIN_TOKEN` (32+ characters) signs in to `/admin` and skips the video limits. `ANTHROPIC_ADMIN_KEY` lets `/admin` show the Claude credit left.
+- `VIDEO_ADMIN_TOKEN` (32+ characters) signs the dashboard (`workers/admin`) in to the admin API and skips the video limits. `ANTHROPIC_ADMIN_KEY` lets the dashboard show the Claude credit left. To run the dashboard against a local site: `cd workers/admin && SITE_ORIGIN=http://localhost:3000 PORT=8798 DEV=1 bun src/server.ts`.
 - `NEXT_PUBLIC_PRESENCE_URL` and `PRESENCE_SECRET` connect the site to the presence worker (see [workers/presence/README.md](../workers/presence/README.md)).
 - Local MP4 renders need `VIDEO_RENDER_CHROME_PATH` and must run `next dev` under Node, not Bun.
 - The `VIDEO_*` limits, `SPONSOR_*` settings and `CRON_SECRET` are documented in `.env.example`.
@@ -113,25 +113,19 @@ bun run start
 ## Verify
 
 ```bash
-bun run lint           # fails on any warning
-bun run typecheck      # TypeScript 7; `next build` also checks with TypeScript 6
-bun run format:check   # TS/JS/MDX, CSS, JSON and YAML
-bun run knip           # unused files, exports and dependencies
-bun audit
-bun run test
-bun run build
-bun run check:video-tracing   # after build: video routes trace ffmpeg, never the Chromium launcher where it is not needed, within size ceilings
-bun run perf:budget           # after build: route, chunk and video engine size budgets
+bun run gate
 ```
 
-This is the same sequence CI runs. `workers/presence` has its own lockfile and CI job; check it from that folder with `bun ci && bun run typecheck && bun run test && bun audit`.
+The gate runs every check CI runs, side by side, in about 30 s: lint (fails on any warning), formatting, knip (unused files, exports and dependencies), the dependency audit (`scripts/audit.sh` lists the ignored advisories and why), the tests, the build, and typecheck, typecheck and test for `workers/presence` and `workers/render`. After the build it runs the TypeScript 7 type check (with the route types the build writes), `check:video-tracing` (video routes trace ffmpeg, never the Chromium launcher where it is not needed, within size ceilings) and `perf:budget` (route, chunk and video engine size budgets). `bun run gate test lint` runs only the checks named. Each is also its own script (`bun run lint`, `bun run test` and so on).
+
+CI runs the same checks as parallel jobs (`.github/workflows/ci.yml`), plus a build of the `Dockerfile`.
 
 The test suite includes real Mermaid parser contract tests for the deterministic graph compiler, API route tests, cancellation and quota tests, storage concurrency tests, and browser-rendering safety tests.
 
 ## Troubleshooting
 
 - **Typecheck or build fails on files under `.next/dev/types`.** `tsconfig.json` includes the route type validators that `next dev` generates there, and a stale copy from an older checkout can break `bun run typecheck` and `bun run build`. Delete it with `rm -rf .next/dev`; the next `bun run dev` regenerates it.
-- **MP4 renders.** Renders launch the Chromium named by `VIDEO_RENDER_CHROME_PATH` (Debian's, in the render container). `puppeteer-core` is pinned and bumped by hand so it keeps matching that Chromium (see `lib/puppeteer/revisions.js` in puppeteer-core); Dependabot leaves it alone. The Bun dev server cannot load the render externals: run `next dev` under Node to test renders locally.
+- **MP4 renders.** Renders launch the Chromium named by `VIDEO_RENDER_CHROME_PATH` (Debian's, in the render container). `puppeteer-core` is pinned and bumped by hand so it keeps matching that Chromium (see `lib/puppeteer/revisions.js` in puppeteer-core). The Bun dev server cannot load the render externals: run `next dev` under Node to test renders locally.
 
 ## Deploy
 
