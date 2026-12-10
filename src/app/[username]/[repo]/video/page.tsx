@@ -3,11 +3,14 @@ import { unstable_cache } from "next/cache";
 import { notFound, permanentRedirect } from "next/navigation";
 import { videoFileUrl } from "~/features/explainer/file-url";
 import { isNoindexRepository } from "~/lib/noindex-repos";
+import { repositoryName, type RepositoryName } from "~/lib/repository-name";
 import { SITE_URL } from "~/lib/site";
 import { videoSummaryTag } from "~/server/explainer/cache";
 import { isVideoExplainerEnabled } from "~/server/explainer/config";
+import { readPublicDiagramState } from "~/server/storage/public-diagram-state";
 import {
   hasRender,
+  publicVideoArtifact,
   readVideoArtifact,
   renderStamp,
 } from "~/server/explainer/store";
@@ -57,9 +60,12 @@ function getVideoSummary(username: string, repo: string) {
         seconds: Math.round(video.timing.DURATION),
         poster,
         mp4,
+        // Stripped of cost fields via publicVideoArtifact; avoids a client
+        // /api/video waterfall before the watch page player can start loading.
+        artifact: publicVideoArtifact(video),
       };
     },
-    ["explainer-video-summary", username.toLowerCase(), repo.toLowerCase()],
+    ["explainer-video-summary-v2", username.toLowerCase(), repo.toLowerCase()],
     { revalidate, tags: [videoSummaryTag(username, repo)] },
   )();
 }
@@ -70,6 +76,18 @@ function readSummary(username: string, repo: string) {
   return isVideoExplainerEnabled()
     ? getVideoSummary(username, repo).catch(() => null)
     : Promise.resolve(null);
+}
+
+/**
+ * The repository as GitHub spells it, from its stored diagram (the same
+ * cached read the repository page makes); the names given when it has none.
+ */
+async function readName(
+  username: string,
+  repo: string,
+): Promise<RepositoryName> {
+  const { state } = await readPublicDiagramState(username, repo);
+  return repositoryName(username, repo, state?.githubName);
 }
 
 const watchPath = (username: string, repo: string) =>
@@ -94,7 +112,11 @@ export async function generateMetadata({
 }: VideoWatchPageProps): Promise<Metadata> {
   const { username, repo } = await params;
   const path = watchPath(username, repo);
-  const summary = await readSummary(username, repo);
+  const [summary, name] = await Promise.all([
+    readSummary(username, repo),
+    readName(username, repo),
+  ]);
+  const shown = `${name.owner}/${name.repo}`;
   const fallbackImage = {
     url: `${SITE_URL}/${username.toLowerCase()}/${repo.toLowerCase()}/opengraph-image`,
     width: 1200,
@@ -104,8 +126,8 @@ export async function generateMetadata({
 
   // No video yet: nothing to preview or index until one is made.
   if (!summary) {
-    const title = `${username}/${repo} video tour | GitDiagram`;
-    const description = `Watch or make a one-minute video tour of ${username}/${repo} on GitDiagram.`;
+    const title = `Video tour of ${shown} | GitDiagram`;
+    const description = `Watch or make a one-minute video tour of ${shown} on GitDiagram.`;
     return {
       title,
       description,
@@ -129,17 +151,17 @@ export async function generateMetadata({
     };
   }
 
-  const title = `${username}/${repo}, explained in a minute | GitDiagram`;
+  const title = `Watch ${shown}, explained in a minute | GitDiagram`;
   const description =
     summary.opening ||
-    `A narrated one-minute video tour of ${username}/${repo}: what it does and how it works.`;
+    `A narrated one-minute video tour of ${shown}: what it does and how it works.`;
   const files = summaryFiles(summary);
   const image = files.poster
     ? {
         url: files.poster,
         width: 1200,
         height: 675,
-        alt: `${username}/${repo} video tour`,
+        alt: `${shown} video tour`,
       }
     : fallbackImage;
 
@@ -181,15 +203,20 @@ export async function generateMetadata({
 }
 
 /** schema.org VideoObject for a stored video, so search can list it as one. */
-function videoJsonLd(username: string, repo: string, summary: VideoSummary) {
+function videoJsonLd(
+  username: string,
+  repo: string,
+  name: RepositoryName,
+  summary: VideoSummary,
+) {
   const files = summaryFiles(summary);
+  const shown = `${name.owner}/${name.repo}`;
   return {
     "@context": "https://schema.org",
     "@type": "VideoObject",
-    name: `${username}/${repo}, explained in a minute`,
+    name: `${shown}, explained in a minute`,
     description:
-      summary.opening ||
-      `A narrated one-minute video tour of ${username}/${repo}.`,
+      summary.opening || `A narrated one-minute video tour of ${shown}.`,
     thumbnailUrl: [
       files.poster ??
         `${SITE_URL}/${username.toLowerCase()}/${repo.toLowerCase()}/opengraph-image`,
@@ -198,8 +225,8 @@ function videoJsonLd(username: string, repo: string, summary: VideoSummary) {
     url: `${SITE_URL}${watchPath(username, repo)}`,
     about: {
       "@type": "SoftwareSourceCode",
-      name: `${username}/${repo}`,
-      codeRepository: `https://github.com/${username}/${repo}`,
+      name: shown,
+      codeRepository: `https://github.com/${shown}`,
     },
     publisher: { "@type": "Organization", name: "GitDiagram", url: SITE_URL },
     // Summaries cached before `seconds` was recorded leave it out.
@@ -217,7 +244,10 @@ export default async function VideoWatchPage({ params }: VideoWatchPageProps) {
   const { username, repo } = await params;
   if (username !== username.toLowerCase() || repo !== repo.toLowerCase())
     permanentRedirect(watchPath(username, repo));
-  const summary = await readSummary(username, repo);
+  const [summary, name] = await Promise.all([
+    readSummary(username, repo),
+    readName(username, repo),
+  ]);
   return (
     <>
       {summary && (
@@ -225,12 +255,17 @@ export default async function VideoWatchPage({ params }: VideoWatchPageProps) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(
-              videoJsonLd(username, repo, summary),
+              videoJsonLd(username, repo, name, summary),
             ).replace(/</g, "\\u003c"),
           }}
         />
       )}
-      <VideoWatchPageClient username={username} repo={repo} />
+      <VideoWatchPageClient
+        username={username}
+        repo={repo}
+        name={name}
+        initialVideo={summary?.artifact ?? null}
+      />
     </>
   );
 }

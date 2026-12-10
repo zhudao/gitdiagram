@@ -3,6 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   readVideoArtifact: vi.fn(),
+  publicVideoArtifact: vi.fn((artifact: Record<string, unknown>) => ({
+    ...artifact,
+    stats: {
+      ...((artifact.stats as Record<string, unknown> | undefined) ?? {}),
+      plannerCostUsd: null,
+      inputTokens: null,
+      outputTokens: null,
+    },
+  })),
   renderStamp: vi.fn(),
   hasRender: vi.fn(),
 }));
@@ -26,7 +35,12 @@ vi.mock("~/server/explainer/config", () => ({
   isVideoExplainerEnabled: () => true,
 }));
 vi.mock("./video-watch-page-client", () => ({ default: () => null }));
+const diagramState = vi.hoisted(() => ({
+  readPublicDiagramState: vi.fn(),
+}));
+vi.mock("~/server/storage/public-diagram-state", () => diagramState);
 
+import { ENGINE_VERSION } from "~/features/explainer/engine";
 import VideoWatchPage, { generateMetadata } from "./page";
 
 const params = Promise.resolve({ username: "acme", repo: "demo" });
@@ -49,13 +63,17 @@ beforeEach(() => {
   store.readVideoArtifact.mockResolvedValue(null);
   store.renderStamp.mockResolvedValue(1234);
   store.hasRender.mockResolvedValue(true);
+  diagramState.readPublicDiagramState.mockResolvedValue({
+    state: null,
+    failed: false,
+  });
 });
 
 describe("video watch page without a video", () => {
   it("keeps the page out of search and does not promise a video", async () => {
     const metadata = await generateMetadata({ params });
     expect(metadata.robots).toEqual({ index: false, follow: true });
-    expect(metadata.title).toBe("acme/demo video tour | GitDiagram");
+    expect(metadata.title).toBe("Video tour of acme/demo | GitDiagram");
     expect(metadata.openGraph).toMatchObject({ type: "website" });
     expect(metadata.openGraph).not.toHaveProperty("videos");
   });
@@ -76,7 +94,7 @@ describe("video watch page with a video", () => {
     const metadata = await generateMetadata({ params });
     expect(metadata.robots).toBeUndefined();
     expect(metadata.title).toBe(
-      "acme/demo, explained in a minute | GitDiagram",
+      "Watch acme/demo, explained in a minute | GitDiagram",
     );
     expect(metadata.description).toBe(
       "Demo draws diagrams. It reads the code first.",
@@ -85,7 +103,7 @@ describe("video watch page with a video", () => {
       type: "video.other",
       images: [
         {
-          url: "https://gitdiagram.com/api/video/file?username=acme&repo=demo&format=poster&v=2026-09-24T00%3A00%3A00.000Z&p=1234",
+          url: `https://gitdiagram.com/api/video/file?username=acme&repo=demo&format=poster&v=2026-09-24T00%3A00%3A00.000Z&e=${ENGINE_VERSION}&p=1234`,
         },
       ],
       videos: [
@@ -94,6 +112,20 @@ describe("video watch page with a video", () => {
         },
       ],
     });
+  });
+
+  it("spells the repository as GitHub does when its diagram knows", async () => {
+    diagramState.readPublicDiagramState.mockResolvedValue({
+      state: { githubName: "Acme/DemoKit" },
+      failed: false,
+    });
+    const demo = Promise.resolve({ username: "acme", repo: "demokit" });
+    const metadata = await generateMetadata({ params: demo });
+    expect(metadata.title).toBe(
+      "Watch Acme/DemoKit, explained in a minute | GitDiagram",
+    );
+    // The addresses stay lowercase.
+    expect(metadata.alternates).toEqual({ canonical: "/acme/demokit/video" });
   });
 
   it("describes the video as a schema.org VideoObject", async () => {

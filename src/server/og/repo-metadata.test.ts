@@ -19,6 +19,7 @@ function storedArtifact(visibility: "public" | "private" = "public") {
       username: "owner",
       repo: "repo",
       stargazerCount: 42,
+      diagram: "flowchart TD",
     },
     location: {
       visibility,
@@ -46,6 +47,8 @@ describe("getRepoSocialMetadata", () => {
       isPrivate: false,
       language: null,
       stargazerCount: 42,
+      githubName: null,
+      diagram: "flowchart TD",
     });
     expect(getStoredDiagramArtifact).toHaveBeenCalledWith({
       username: "owner",

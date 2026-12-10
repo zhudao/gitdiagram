@@ -42,14 +42,12 @@ function page(repos: string[]): BrowsePageResult {
 function results(result: BrowsePageResult) {
   return (
     <BrowseCatalogResults
-      closeHoverPreview={() => {}}
       desktopHoverEnabled={false}
       handlePageChange={() => {}}
-      handleRepoHoverMove={() => {}}
+      handleRepoHoverEnd={() => {}}
       handleRepoHoverStart={() => {}}
       hoverPreview={null}
       hoverPreviewDiagram={null}
-      hoverPreviewElementRef={{ current: null }}
       hoverPreviewStatus="idle"
       result={result}
     />

@@ -1,6 +1,8 @@
 import { SITE_URL } from "~/lib/site";
 import { revalidateBrowseIndexCache } from "~/server/browse-index-cache";
 import { notifyIndexNow } from "~/server/visibility/indexnow";
+import { requestDiagramLayout } from "~/server/diagram-layout/request";
+import { diagramChartHash } from "~/server/diagram-layout/keys";
 import type {
   DiagramGraph,
   GenerationSessionAudit,
@@ -19,6 +21,8 @@ import type { ArtifactVisibility } from "./types";
 
 export interface SuccessfulDiagramState {
   stargazerCount: number | null;
+  /** "owner/Repo" as GitHub spells it (null when GitHub did not say). */
+  githubName: string | null;
   /** GitHub's primary language, kept in the browse index (related diagrams). */
   language: string | null;
   explanation: string;
@@ -66,6 +70,7 @@ export async function persistGenerationResult(params: {
         githubPat: params.githubPat,
         visibility: params.visibility,
         stargazerCount: successfulDiagramState.stargazerCount,
+        githubName: successfulDiagramState.githubName,
         explanation: successfulDiagramState.explanation,
         graph: successfulDiagramState.graph,
         diagram: successfulDiagramState.diagram,
@@ -133,6 +138,16 @@ export async function persistGenerationResult(params: {
               error,
             );
           }
+        });
+        // Lay the new diagram out ahead of time, so its page draws at once
+        // (src/server/diagram-layout/). It never throws.
+        params.postResponseTasks.push(async () => {
+          await requestDiagramLayout(
+            params.username,
+            params.repo,
+            diagramChartHash(successfulDiagramState.diagram),
+            "new diagram",
+          );
         });
         // Tell Bing and the other IndexNow engines the page changed. It
         // never throws, so a refused ping cannot fail the generation.

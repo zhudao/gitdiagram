@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
+import {
+  MARK_FACES,
+  MARK_OUTLINE,
+  MARK_RIM,
+  MARK_SHINE,
+} from "~/components/e6/brand-mark-drawing";
 import fixture from "./__fixtures__/gitdiagram-video.json";
 import { ENGINE_VERSION } from "./engine";
 import {
@@ -242,6 +248,19 @@ describe("video engine", () => {
     for (const version of versions) expect(version).toBe(ENGINE_VERSION);
   });
 
+  it("draws the site's own mark", () => {
+    // The film's mark must be the one the site and favicon draw.
+    const kit = read("kit.js");
+    expect(kit).toContain(`"${MARK_OUTLINE}"`);
+    for (const [points, fill] of MARK_FACES)
+      expect(kit).toContain(`["${points}", "${fill}"]`);
+    for (const [d, width, opacity] of MARK_SHINE)
+      expect(kit).toContain(`["${d}", ${width}, ${opacity}]`);
+    expect(kit).toContain(
+      `{ width: ${MARK_RIM.width}, color: "${MARK_RIM.light}" }`,
+    );
+  });
+
   it("versions every file the stage and its styles load", () => {
     // Assets are cached for a day: a new engine must not meet an old font,
     // texture or GSAP build.
@@ -427,8 +446,12 @@ describe("video engine", () => {
       timing,
     );
     const link = stage.node("link");
-    expect(link.querySelector("path")?.getAttribute("d")).toMatch(/^M/);
-    const head = link.querySelectorAll("path")[1]!;
+    expect(link.querySelector("path.cut")?.getAttribute("d")).toMatch(/^M/);
+    // The channel's lit lip runs the same route under it.
+    expect(link.querySelector("path.lip")?.getAttribute("d")).toBe(
+      link.querySelector("path.cut")?.getAttribute("d"),
+    );
+    const head = link.querySelector("path.head")!;
     const server = timing.beats[0]!.words.at(-1)!.s;
     stage.seek(server - 0.2);
     expect(stage.opacity(head)).toBe(0);
@@ -484,8 +507,17 @@ describe("video engine", () => {
   it("cues the exact spoken word before a longer one that starts with it", async () => {
     const narration = "the database keeps rows and the data flows";
     const timing = timingFor([narration]);
+    // The scene's first element opens it; the one under test comes later.
     const stage = await openStage(
-      plan([{ narration, elements: [box("data", 1, 3, { at: "data" })] }]),
+      plan([
+        {
+          narration,
+          elements: [
+            box("first", 8, 3, { at: "the" }),
+            box("data", 1, 3, { at: "data" }),
+          ],
+        },
+      ]),
       timing,
     );
     const words = timing.beats[0]!.words;
@@ -495,6 +527,178 @@ describe("video engine", () => {
     expect(stage.opacity(stage.node("data"))).toBe(0);
     stage.seek(data + 0.6);
     expect(stage.opacity(stage.node("data"))).toBe(1);
+  });
+
+  it("opens a scene on its first element even when that is cued late", async () => {
+    const narrations = [
+      "one two three four five six seven database",
+      "and the next scene starts with a late cache",
+    ];
+    const timing = timingFor(narrations);
+    const stage = await openStage(
+      plan([
+        {
+          narration: narrations[0]!,
+          elements: [box("db", 1, 3, { at: "database" })],
+        },
+        {
+          narration: narrations[1]!,
+          scene: "two",
+          elements: [
+            box("cache", 1, 3, { at: "cache" }),
+            box("later", 6, 3, { at: "cache" }),
+          ],
+        },
+      ]),
+      timing,
+    );
+    stage.seek(1.2);
+    expect(stage.opacity(stage.node("db"))).toBe(1);
+    const second = timing.beats[1]!;
+    stage.seek(second.start + 0.9);
+    expect(stage.opacity(stage.node("cache"))).toBe(1);
+    // Only the opening element is brought forward; the rest keep their word.
+    expect(stage.opacity(stage.node("later"))).toBe(0);
+  });
+
+  it("draws a browser window that holds nothing as its address bar", async () => {
+    const narration = "open the page and change the address";
+    const stage = await openStage(
+      plan([
+        {
+          narration,
+          elements: [
+            {
+              ...box("win", 1, 2, { at: "page" }),
+              kind: "browser",
+              w: 7,
+              h: 4,
+              url: "github.com/acme/demo",
+            },
+            {
+              ...box("chip", 9, 3, { at: "address" }),
+              kind: "chip",
+              text: "hub → diagram",
+              h: 0.7,
+            },
+          ],
+        },
+      ]),
+      timingFor([narration]),
+    );
+    const win = stage.node("win");
+    expect(win.style.height).toBe("84px");
+    expect(win.textContent).toContain("github.com/acme/demo");
+  });
+
+  it("numbers a code line only once it is typed", async () => {
+    const narration = "the first line and then another one types";
+    const timing = timingFor([narration]);
+    const stage = await openStage(
+      plan([
+        {
+          narration,
+          elements: [
+            {
+              ...box("c", 1, 2, { at: "first" }),
+              kind: "code",
+              w: 6,
+              h: 3,
+              title: "src/a.ts",
+              lines: ["const a = 1;"],
+              focus: [],
+            },
+          ],
+          actions: [
+            { do: "type", at: "types", target: ["c"], line: "const b = 2;" },
+          ],
+        },
+      ]),
+      timing,
+    );
+    const second = Array.from(
+      stage.node("c").querySelectorAll<HTMLElement>(".mono"),
+    ).find((node) => node.textContent === "2")!;
+    const types = timing.beats[0]!.words.find((word) => word.w === "types")!.s;
+    stage.seek(types - 0.3);
+    expect(stage.opacity(second)).toBe(0);
+    stage.seek(types + 0.3);
+    expect(stage.opacity(second)).toBe(1);
+  });
+
+  it("sends a part out when another lands in its place", async () => {
+    const narrations = [
+      "the stored value sits here",
+      "then a broken value takes its place",
+    ];
+    const timing = timingFor(narrations);
+    const chip = (id: string, x: number, w: number, at: string) => ({
+      ...box(id, x, 3, { at }),
+      kind: "chip" as const,
+      text: id,
+      w,
+      h: 0.6,
+    });
+    const stage = await openStage(
+      plan([
+        {
+          narration: narrations[0]!,
+          elements: [chip("stored", 2, 3.7, "stored"), box("aside", 8, 3)],
+        },
+        {
+          narration: narrations[1]!,
+          elements: [chip("broken", 2.6, 2.4, "broken")],
+        },
+      ]),
+      timing,
+    );
+    const broken = timing.beats[1]!.words.find((w) => w.w === "broken")!.s;
+    stage.seek(broken - 0.2);
+    expect(stage.opacity(stage.node("stored"))).toBe(1);
+    stage.seek(broken + 0.5);
+    expect(stage.opacity(stage.node("stored"))).toBe(0);
+    expect(stage.opacity(stage.node("broken"))).toBe(1);
+    // A part beside it stays.
+    expect(stage.opacity(stage.node("aside"))).toBe(1);
+  });
+
+  it("rests the poster where nothing stands dimmed", async () => {
+    const narrations = [
+      "the api and the worker both appear here",
+      "then the worker dims away and later it comes back",
+      "a second scene follows",
+    ];
+    const timing = timingFor(narrations);
+    let rest = -1;
+    const stage = await openStage(
+      plan([
+        {
+          narration: narrations[0]!,
+          elements: [
+            box("api", 1, 3, { at: "api" }),
+            box("worker", 6, 3, { at: "worker" }),
+          ],
+        },
+        {
+          narration: narrations[1]!,
+          actions: [
+            { do: "dim", at: "dims", target: ["worker"] },
+            { do: "restore", at: "back", target: ["worker"] },
+          ],
+        },
+        { narration: narrations[2]!, scene: "two" },
+      ]),
+      timing,
+      {
+        onMessage: (data) => {
+          if (data.type === "ready")
+            rest = Number((data as { rest?: number }).rest);
+        },
+      },
+    );
+    stage.seek(rest);
+    expect(stage.opacity(stage.node("worker"))).toBe(1);
+    expect(stage.opacity(stage.node("api"))).toBe(1);
   });
 
   it("frames an arrow's route when the camera focuses on it", async () => {
@@ -593,7 +797,8 @@ describe("video engine", () => {
       timing,
     );
     const wire = stage.node("wire");
-    const [path, head] = wire.querySelectorAll("path");
+    const path = wire.querySelector("path.cut");
+    const head = wire.querySelector("path.head");
     const end = () => {
       const points = path!.getAttribute("d")!.match(/-?[\d.]+,-?[\d.]+/g)!;
       return points.at(-1)!.split(",").map(Number);
@@ -638,6 +843,66 @@ describe("video engine", () => {
         );
     }
     expect(lowest).toBeCloseTo(780 - 420, 0);
+  });
+
+  it("shows a part cued on a scene's last word for a moment before the scene leaves", async () => {
+    const narrations = [
+      "the request goes to the model",
+      "a second scene follows here",
+    ];
+    const timing = timingFor(narrations);
+    const stage = await openStage(
+      plan([
+        {
+          narration: narrations[0]!,
+          elements: [box("req", 1, 3), box("model", 8, 3, { at: "model" })],
+        },
+        {
+          narration: narrations[1]!,
+          scene: "two",
+          elements: [box("next", 1, 3)],
+        },
+      ]),
+      timing,
+    );
+    const leaves = timing.beats[1]!.start - 0.22;
+    stage.seek(leaves - 0.5);
+    expect(stage.opacity(stage.node("model"))).toBe(1);
+  });
+
+  it("never runs packets along an arrow before it is drawn", async () => {
+    const narration = "a prompt goes out and reaches the model at last";
+    const timing = timingFor([narration]);
+    const stage = await openStage(
+      plan([
+        {
+          narration,
+          elements: [
+            box("route", 1, 3, { at: "prompt" }),
+            box("model", 9, 3, { at: "model" }),
+            arrow("wire", "route", "model", { at: "prompt" }),
+          ],
+          actions: [{ do: "flow", at: "prompt", target: ["wire"] }],
+        },
+      ]),
+      timing,
+    );
+    const packet = stage
+      .node("wire")
+      .parentElement!.querySelector<HTMLElement>(
+        "div > div[style*='border-radius: 50%']",
+      )!;
+    const model = timing.beats[0]!.words.find((word) => word.w === "model")!.s;
+    let early = 0;
+    let later = 0;
+    for (let t = 0; t < stage.duration; t += 0.05) {
+      stage.seek(t);
+      if (stage.opacity(packet) === 0) continue;
+      if (t < model) early++;
+      else later++;
+    }
+    expect(early).toBe(0);
+    expect(later).toBeGreaterThan(0);
   });
 
   it("sends packets already planned for a flowing arrow along its new route", async () => {
@@ -1172,8 +1437,11 @@ describe("feed cut (the vertical MP4)", () => {
     const stage = await openStage(spec(), timing, { load: REEL });
     const { document } = stage.window;
     expect(document.getElementById("feed-head")).toBeNull();
-    stage.seek(timing.beats[0]!.start - 0.06);
+    stage.seek(0);
     expect(stage.opacity(stage.node("request"))).toBe(0);
+    const router = timing.beats[0]!.words.find((word) => word.w === "router");
+    stage.seek(router!.s - 0.06);
+    expect(stage.opacity(stage.node("router"))).toBe(0);
     stage.seek(timing.SPEECH_END);
     expect(visible(stage, endCard(stage))).toBe(false);
     stage.seek(timing.SPEECH_END + 0.6);

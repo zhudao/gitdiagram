@@ -5,19 +5,21 @@ import dynamic from "next/dynamic";
 import { ExternalLink, Key, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import type { DiagramStateResponse } from "~/features/diagram/types";
+import type { FirstDrawing } from "~/features/diagram/first-drawing";
 import { RepositoryWorkspace } from "~/components/generation/repository-workspace";
 import { loadDiagramRenderer } from "~/components/generation/load-diagram-renderer";
 import { useDiagram } from "~/hooks/useDiagram";
 import { useGitHubConnectResult } from "~/hooks/use-github-connect-result";
-import { ApiKeyDialog } from "~/components/api-key-dialog";
 import { useStarReminder } from "~/hooks/useStarReminder";
 import { usePublicDiagram } from "~/hooks/use-public-diagram";
 import { Toaster } from "~/components/ui/sonner";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { isExampleRepo } from "~/lib/exampleRepos";
+import { repositoryName } from "~/lib/repository-name";
 import { VIDEOS_ENABLED } from "~/lib/video-flag";
 import { githubAccessTitle } from "~/features/diagram/github-access";
 import controls from "~/components/generation/workspace.module.css";
+import { readyLazy } from "~/components/ready-lazy";
 
 const ExplainerVideo = dynamic(
   () =>
@@ -27,20 +29,17 @@ const ExplainerVideo = dynamic(
   { ssr: false },
 );
 
-const VideoInfo = dynamic(
-  () =>
-    import("~/components/explainer/video-info").then(
-      (module) => module.VideoInfo,
-    ),
-  { ssr: false },
-);
+const loadApiKeyDialog = () =>
+  import("~/components/api-key-dialog").then((module) => module.ApiKeyDialog);
+// Loaded when first wanted; stays mounted after so it can animate closed.
+const ApiKeyDialog = readyLazy(loadApiKeyDialog, "ApiKeyDialog");
 
-const PrivateReposDialog = dynamic(
+const PrivateReposDialog = readyLazy(
   () =>
     import("~/components/private-repos-dialog").then(
       (module) => module.PrivateReposDialog,
     ),
-  { ssr: false },
+  "PrivateReposDialog",
 );
 
 type RepoPageClientProps = {
@@ -50,6 +49,16 @@ type RepoPageClientProps = {
   initialStateIsAuthoritative?: boolean;
   /** Server-rendered text of the stored diagram, shown under the workspace. */
   readout?: ReactNode;
+  /**
+   * Where the stored diagram's layout is kept, laid out ahead of time
+   * (src/features/diagram/stored-layout.ts). The page preloads it.
+   */
+  storedLayout?: string | null;
+  /**
+   * The stored diagram's first drawing (first-drawing.ts): drawn into the
+   * page by the server, and the viewer's to take over without fetching.
+   */
+  firstDrawing?: FirstDrawing | null;
 };
 
 export default function RepoPageClient({
@@ -58,6 +67,8 @@ export default function RepoPageClient({
   initialState = null,
   initialStateIsAuthoritative = false,
   readout,
+  storedLayout = null,
+  firstDrawing = null,
 }: RepoPageClientProps) {
   const [showGithubAccess, setShowGithubAccess] = useState(false);
   const [connectResult, dismissConnectResult] = useGitHubConnectResult("repo");
@@ -65,6 +76,12 @@ export default function RepoPageClient({
   const normalizedUsername = username.toLowerCase();
   const normalizedRepo = repo.toLowerCase();
   const repository = `${normalizedUsername}/${normalizedRepo}`;
+  // What the page shows: spelled as GitHub does when the stored diagram knows.
+  const shownName = repositoryName(
+    normalizedUsername,
+    normalizedRepo,
+    initialState?.githubName,
+  );
   const {
     diagram,
     error,
@@ -84,6 +101,8 @@ export default function RepoPageClient({
     initialState,
     initialStateIsAuthoritative,
   );
+  const [apiKeyDialogWanted, setApiKeyDialogWanted] = useState(false);
+  if (showApiKeyDialog && !apiKeyDialogWanted) setApiKeyDialogWanted(true);
   const hasDiagram = Boolean(diagram);
   const publicDiagram = usePublicDiagram({
     owner: normalizedUsername,
@@ -99,9 +118,13 @@ export default function RepoPageClient({
     Boolean(state.error?.includes("API key"));
   const showGithubAccessCta = Boolean(githubAccessTitle(state.errorCode));
 
+  // The stored layout fits only the stored diagram.
+  const publicLayout = initialStateIsAuthoritative ? storedLayout : null;
+  const publicDrawing = initialStateIsAuthoritative ? firstDrawing : null;
   useEffect(() => {
-    if (hasDiagram || loading) void loadDiagramRenderer();
-  }, [hasDiagram, loading]);
+    if (hasDiagram || loading)
+      void loadDiagramRenderer(publicLayout, Boolean(publicDrawing));
+  }, [hasDiagram, loading, publicDrawing, publicLayout]);
   // Back from "Continue with GitHub": the page load already retries the
   // diagram with the new sign-in; a sign-in that did not finish reopens the
   // dialog with the reason.
@@ -124,7 +147,7 @@ export default function RepoPageClient({
     <TooltipProvider delayDuration={500} skipDelayDuration={300}>
       <main>
         <RepositoryWorkspace
-          repository={repository}
+          repository={`${shownName.owner}/${shownName.repo}`}
           state={state}
           loading={loading}
           lastGenerated={lastGenerated}
@@ -133,17 +156,18 @@ export default function RepoPageClient({
           onRenderError={handleDiagramRenderError}
           regenerateDisabled={isExampleRepo(normalizedUsername, normalizedRepo)}
           readme={publicDiagram ?? undefined}
+          overviewBelow={Boolean(readout)}
+          publicDiagram={
+            initialStateIsAuthoritative ? (initialState?.diagram ?? null) : null
+          }
+          publicLayout={publicLayout}
+          firstDrawing={publicDrawing}
           video={
             VIDEOS_ENABLED ? (
               <ExplainerVideo
                 username={normalizedUsername}
                 repo={normalizedRepo}
               />
-            ) : undefined
-          }
-          info={
-            VIDEOS_ENABLED ? (
-              <VideoInfo username={normalizedUsername} repo={normalizedRepo} />
             ) : undefined
           }
           recovery={
@@ -162,6 +186,8 @@ export default function RepoPageClient({
                 <button
                   type="button"
                   onClick={handleOpenApiKeyDialog}
+                  onFocus={() => void ApiKeyDialog.preload()}
+                  onPointerEnter={() => void ApiKeyDialog.preload()}
                   className={`${controls.actionButton} ${controls.primary}`}
                 >
                   <Key size={14} aria-hidden="true" />
@@ -181,11 +207,13 @@ export default function RepoPageClient({
           }
         />
         {readout}
-        <ApiKeyDialog
-          isOpen={showApiKeyDialog}
-          onClose={handleCloseApiKeyDialog}
-          onSaved={handleApiKeySaved}
-        />
+        {apiKeyDialogWanted && (
+          <ApiKeyDialog
+            isOpen={showApiKeyDialog}
+            onClose={handleCloseApiKeyDialog}
+            onSaved={handleApiKeySaved}
+          />
+        )}
         {showGithubAccess && (
           <PrivateReposDialog
             isOpen

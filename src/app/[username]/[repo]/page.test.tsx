@@ -144,7 +144,7 @@ describe("repository page", () => {
     });
 
     expect(metadata.title).toBe(
-      "demo architecture diagram: how acme/demo is structured",
+      "Demo architecture diagram: how acme/demo is structured",
     );
     expect(metadata.description).toBe(
       "Demo is a small service that stores notes. Requests enter the app and are written to the store.",
@@ -157,6 +157,26 @@ describe("repository page", () => {
     expect(cachedReads).toEqual([
       { key: "public-diagram-state", revalidate: 21600 },
     ]);
+  });
+
+  it("spells the repository as GitHub does when the stored diagram knows", async () => {
+    getStoredDiagramState.mockResolvedValue({
+      ...storedState,
+      githubName: "Acme/DemoKit",
+    });
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ username: "acme", repo: "demokit" }),
+    });
+    expect(metadata.title).toBe(
+      "DemoKit architecture diagram: how Acme/DemoKit is structured",
+    );
+    expect(metadata.openGraph?.title).toBe(metadata.title);
+    expect(metadata.twitter?.title).toBe(metadata.title);
+    expect(metadata.openGraph?.images).toEqual([
+      expect.objectContaining({ alt: "Acme/DemoKit architecture diagram" }),
+    ]);
+    // The addresses stay lowercase.
+    expect(metadata.alternates?.canonical).toBe("/acme/demokit");
   });
 
   it("keeps a page with no diagram out of the index, but not after a failed read", async () => {
@@ -203,10 +223,12 @@ describe("repository page", () => {
     expect(permanentRedirect).not.toHaveBeenCalled();
     expect(client.props.initialState).toBe(storedState);
     expect(client.props.initialStateIsAuthoritative).toBe(true);
-    // A good page keeps the 6-hour lifetime.
+    // A good page keeps the 6-hour lifetime. The three reads start
+    // together, so a page nobody has opened waits on one round trip.
     expect(cachedReads).toEqual([
-      { key: "public-diagram-state", revalidate: 21600 },
       { key: "related-shard-v1", revalidate: 21600 },
+      { key: "architecture-hubs-index-v1", revalidate: 21600 },
+      { key: "public-diagram-state", revalidate: 21600 },
     ]);
   });
 
@@ -219,7 +241,7 @@ describe("repository page", () => {
     );
     const html = renderToStaticMarkup(<>{client.props.readout}</>);
 
-    expect(html).toContain("How acme/demo works");
+    expect(html).toMatch(/How acme\/(<wbr\/>)?demo works/);
     expect(html).toContain("Demo is a small service that stores notes.");
     // Grouped components, linked to the diagram's own GitHub URL.
     expect(html).toContain(
@@ -272,7 +294,7 @@ describe("repository page", () => {
     );
     const html = renderToStaticMarkup(<>{client.props.readout}</>);
 
-    expect(html).toContain("More TypeScript diagrams:");
+    expect(html).toContain("More TypeScript diagrams</h3>");
     expect(html).toContain('<a href="/vercel/next.js">vercel/next.js</a>');
     expect(html).toContain('<a href="/denoland/deno">denoland/deno</a>');
   });
@@ -313,7 +335,7 @@ describe("repository page", () => {
     const html = renderToStaticMarkup(<>{client.props.readout}</>);
 
     expect(html).toContain(
-      '<a href="/architecture-examples/typescript">More TypeScript diagrams</a>:',
+      '<a href="/architecture-examples/typescript">More TypeScript diagrams</a></h3>',
     );
     const breadcrumb = jsonLd.props.data["@graph"][2] as {
       itemListElement: Array<{ position: number; name: string; item: string }>;
@@ -377,8 +399,11 @@ describe("repository page", () => {
     expect(client.props.initialStateIsAuthoritative).toBe(false);
     expect(client.props.readout).toBeUndefined();
     expect(jsonLd.props.data["@graph"][0]!["@type"]).toBe("WebPage");
-    // The shortest revalidate read during a render sets the page's lifetime.
+    // The shortest revalidate read during a render sets the page's lifetime
+    // (the related shard and hubs, read alongside, are long-lived).
     expect(cachedReads).toEqual([
+      { key: "related-shard-v1", revalidate: 21600 },
+      { key: "architecture-hubs-index-v1", revalidate: 21600 },
       { key: "public-diagram-state", revalidate: 21600 },
       { key: "repo-page-storage-failure", revalidate: 60 },
     ]);

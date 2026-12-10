@@ -1,0 +1,691 @@
+{
+  "viewBox": { "x": 4, "y": 4, "w": 2724.6, "h": 2034.3 },
+  "groups": [
+    {
+      "id": "group_state_cli",
+      "label": "State and CLI",
+      "x": 1429.2,
+      "y": 1692.9,
+      "w": 610.9,
+      "h": 337.4
+    },
+    {
+      "id": "group_request",
+      "label": "Request and Rendering",
+      "x": 478.5,
+      "y": 510.5,
+      "w": 1088.5,
+      "h": 337.4
+    },
+    {
+      "id": "group_core",
+      "label": "Framework Core",
+      "x": 1485,
+      "y": 1028.9,
+      "w": 831.5,
+      "h": 543
+    },
+    {
+      "id": "group_external",
+      "label": "External Boundary",
+      "x": 766.4,
+      "y": 12,
+      "w": 1298,
+      "h": 337.5
+    }
+  ],
+  "nodes": [
+    {
+      "id": "node_http_client",
+      "title": "HTTP Client",
+      "detail": "external actor",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "circle",
+      "x": 1632.9,
+      "y": 56,
+      "w": 118.3,
+      "h": 118.3
+    },
+    {
+      "id": "node_wsgi_server",
+      "title": "WSGI Server",
+      "detail": "external server",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "rect",
+      "x": 1602,
+      "y": 252.1,
+      "w": 180,
+      "h": 64.6
+    },
+    {
+      "id": "node_user_app",
+      "title": "User Application and View Callbacks",
+      "detail": "external code",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "rect",
+      "x": 1307,
+      "y": 243.3,
+      "w": 245,
+      "h": 82.2
+    },
+    {
+      "id": "node_werkzeug",
+      "title": "Werkzeug",
+      "detail": "external dependency",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "rect",
+      "x": 1832,
+      "y": 260.9,
+      "w": 208.3,
+      "h": 64.6
+    },
+    {
+      "id": "node_jinja2",
+      "title": "Jinja2",
+      "detail": "external dependency",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "rect",
+      "x": 1048.7,
+      "y": 260.9,
+      "w": 208.3,
+      "h": 64.6
+    },
+    {
+      "id": "node_itsdangerous",
+      "title": "itsdangerous",
+      "detail": "external dependency",
+      "file": null,
+      "href": null,
+      "tone": "toneBlue",
+      "shape": "rect",
+      "x": 790.4,
+      "y": 260.9,
+      "w": 208.3,
+      "h": 64.6
+    },
+    {
+      "id": "node_public_api",
+      "title": "Public API Facade",
+      "detail": null,
+      "file": "__init__.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/__init__.py",
+      "tone": "toneAmber",
+      "shape": "rect",
+      "x": 1509,
+      "y": 1072.9,
+      "w": 189.9,
+      "h": 64.6
+    },
+    {
+      "id": "node_flask_app",
+      "title": "Flask WSGI Application",
+      "detail": null,
+      "file": "app.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/app.py",
+      "tone": "toneAmber",
+      "shape": "rect",
+      "x": 1534.7,
+      "y": 1251.3,
+      "w": 227,
+      "h": 64.6
+    },
+    {
+      "id": "node_sansio_app",
+      "title": "Sans-IO Application Definition and Routing State",
+      "detail": "application state",
+      "file": "app.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/sansio/app.py",
+      "tone": "toneAmber",
+      "shape": "rect",
+      "x": 1730.3,
+      "y": 1465.7,
+      "w": 258.4,
+      "h": 82.2
+    },
+    {
+      "id": "node_scaffold",
+      "title": "Route and Error Registration Scaffold",
+      "detail": "registration API",
+      "file": "scaffold.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/sansio/scaffold.py",
+      "tone": "toneAmber",
+      "shape": "rect",
+      "x": 1814.1,
+      "y": 1242.5,
+      "w": 207.5,
+      "h": 82.2
+    },
+    {
+      "id": "node_blueprints",
+      "title": "Blueprint Registration",
+      "detail": "registration subsystem",
+      "file": "blueprints.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/sansio/blueprints.py",
+      "tone": "toneAmber",
+      "shape": "rect",
+      "x": 2071.6,
+      "y": 1251.3,
+      "w": 220.9,
+      "h": 64.6
+    },
+    {
+      "id": "node_wrappers",
+      "title": "Request and Response Wrappers",
+      "detail": "HTTP wrappers",
+      "file": "wrappers.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/wrappers.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 1316.8,
+      "y": 554.5,
+      "w": 226.2,
+      "h": 82.2
+    },
+    {
+      "id": "node_contexts",
+      "title": "Application and Request Contexts",
+      "detail": "context state",
+      "file": "ctx.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/ctx.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 742.5,
+      "y": 741.7,
+      "w": 233.5,
+      "h": 82.2
+    },
+    {
+      "id": "node_templating",
+      "title": "Template Rendering",
+      "detail": "rendering subsystem",
+      "file": "templating.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/templating.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 624,
+      "y": 563.3,
+      "w": 208.8,
+      "h": 64.6
+    },
+    {
+      "id": "node_signals",
+      "title": "Rendering Signals",
+      "detail": "extension hooks",
+      "file": "signals.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/signals.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 502.5,
+      "y": 741.7,
+      "w": 190,
+      "h": 64.6
+    },
+    {
+      "id": "node_json_api",
+      "title": "JSON Convenience API",
+      "detail": "JSON API",
+      "file": "__init__.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/json/__init__.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 1036.1,
+      "y": 563.3,
+      "w": 230.6,
+      "h": 64.6
+    },
+    {
+      "id": "node_json_provider",
+      "title": "Application JSON Provider",
+      "detail": "serialization provider",
+      "file": "provider.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/json/provider.py",
+      "tone": "toneMint",
+      "shape": "rect",
+      "x": 1026,
+      "y": 750.5,
+      "w": 250.9,
+      "h": 64.6
+    },
+    {
+      "id": "node_module_cli",
+      "title": "Module CLI Entry Point",
+      "detail": null,
+      "file": "__main__.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/__main__.py",
+      "tone": "toneRose",
+      "shape": "rect",
+      "x": 1793.2,
+      "y": 1745.7,
+      "w": 222.8,
+      "h": 64.6
+    },
+    {
+      "id": "node_cli_runtime",
+      "title": "CLI Command Runtime",
+      "detail": "CLI runtime",
+      "file": "cli.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/cli.py",
+      "tone": "toneRose",
+      "shape": "rect",
+      "x": 1729,
+      "y": 1924.1,
+      "w": 226.9,
+      "h": 64.6
+    },
+    {
+      "id": "node_sessions",
+      "title": "Secure Cookie Session Interface",
+      "detail": "session subsystem",
+      "file": "sessions.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/sessions.py",
+      "tone": "toneRose",
+      "shape": "rect",
+      "x": 1453.3,
+      "y": 1736.9,
+      "w": 225.5,
+      "h": 82.2
+    },
+    {
+      "id": "node_session_tags",
+      "title": "Tagged Session Serialization",
+      "detail": "serialization subsystem",
+      "file": "tag.py",
+      "href": "https://github.com/pallets/flask/blob/main/src/flask/json/tag.py",
+      "tone": "toneRose",
+      "shape": "rect",
+      "x": 1453.2,
+      "y": 1924.1,
+      "w": 225.8,
+      "h": 82.2
+    }
+  ],
+  "edges": [
+    {
+      "id": "L_node_http_client_node_wsgi_server_0",
+      "from": "node_http_client",
+      "to": "node_wsgi_server",
+      "d": "M1692,174.3L1692,248.1",
+      "dashed": false
+    },
+    {
+      "id": "L_node_wsgi_server_node_flask_app_0",
+      "from": "node_wsgi_server",
+      "to": "node_flask_app",
+      "d": "M1692,316.7L1692,399.5L2023,399.5L2023,877.9L1857.5,877.9L1857.5,938.9L1711,938.9L1711,1212.5L1648.1,1212.5L1648.1,1247.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_public_api_0",
+      "from": "node_user_app",
+      "to": "node_public_api",
+      "d": "M1429.5,325.5L1429.5,419.5L289.8,419.5L289.8,480.5L217.7,480.5L217.7,958.9L1604,958.9L1604,1068.9",
+      "dashed": false
+    },
+    {
+      "id": "L_node_public_api_node_flask_app_0",
+      "from": "node_public_api",
+      "to": "node_flask_app",
+      "d": "M1604,1137.5L1604,1212.5L1648.1,1212.5L1648.1,1247.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_flask_app_node_sansio_app_0",
+      "from": "node_flask_app",
+      "to": "node_sansio_app",
+      "d": "M1648.1,1315.9L1648.1,1354.7L1698.3,1354.7L1698.3,1435.7L1859.4,1435.7L1859.4,1461.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_sansio_app_node_werkzeug_0",
+      "from": "node_sansio_app",
+      "to": "node_werkzeug",
+      "d": "M1859.4,1465.7L1859.4,1435.7L1801.1,1435.7L1801.1,958.9L2174.3,958.9L2174.3,379.5L1936.2,379.5L1936.2,329.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_scaffold_0",
+      "from": "node_user_app",
+      "to": "node_scaffold",
+      "d": "M1429.5,325.5L1429.5,419.5L2543.8,419.5L2543.8,480.5L2335.6,480.5L2335.6,978.9L1917.8,978.9L1917.8,1238.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_scaffold_node_sansio_app_0",
+      "from": "node_scaffold",
+      "to": "node_sansio_app",
+      "d": "M1917.8,1324.7L1917.8,1435.7L1859.4,1435.7L1859.4,1461.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_blueprints_0",
+      "from": "node_user_app",
+      "to": "node_blueprints",
+      "d": "M1429.5,325.5L1429.5,419.5L2543.8,419.5L2543.8,998.9L2182,998.9L2182,1247.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_blueprints_node_sansio_app_0",
+      "from": "node_blueprints",
+      "to": "node_sansio_app",
+      "d": "M2182,1315.9L2182,1435.7L1859.4,1435.7L1859.4,1461.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_flask_app_node_user_app_0",
+      "from": "node_flask_app",
+      "to": "node_user_app",
+      "d": "M1648.1,1251.3L1648.1,1212.5L1711,1212.5L1711,938.9L1857.5,938.9L1857.5,877.9L1870.9,877.9L1870.9,419.5L1429.5,419.5L1429.5,329.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_templating_0",
+      "from": "node_user_app",
+      "to": "node_templating",
+      "d": "M1429.5,325.5L1429.5,419.5L802.6,419.5L802.6,480.5L728.4,480.5L728.4,559.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_templating_node_contexts_0",
+      "from": "node_templating",
+      "to": "node_contexts",
+      "d": "M728.4,627.9L728.4,666.7L859.3,666.7L859.3,737.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_templating_node_jinja2_0",
+      "from": "node_templating",
+      "to": "node_jinja2",
+      "d": "M728.4,563.3L728.4,480.5L604.7,480.5L604.7,399.5L1152.9,399.5L1152.9,329.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_templating_node_signals_0",
+      "from": "node_templating",
+      "to": "node_signals",
+      "d": "M728.4,627.9L728.4,666.7L597.5,666.7L597.5,737.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_json_api_0",
+      "from": "node_user_app",
+      "to": "node_json_api",
+      "d": "M1429.5,325.5L1429.5,419.5L1217.6,419.5L1217.6,480.5L1151.5,480.5L1151.5,559.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_json_api_node_json_provider_0",
+      "from": "node_json_api",
+      "to": "node_json_provider",
+      "d": "M1151.5,627.9L1151.5,746.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_json_provider_node_flask_app_0",
+      "from": "node_json_provider",
+      "to": "node_flask_app",
+      "d": "M1151.5,815.1L1151.5,938.9L1711,938.9L1711,1212.5L1648.1,1212.5L1648.1,1247.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_sessions_node_session_tags_0",
+      "from": "node_sessions",
+      "to": "node_session_tags",
+      "d": "M1566.1,1819.1L1566.1,1920.1",
+      "dashed": false
+    },
+    {
+      "id": "L_node_sessions_node_itsdangerous_0",
+      "from": "node_sessions",
+      "to": "node_itsdangerous",
+      "d": "M1566.1,1736.9L1566.1,1662.9L72.5,1662.9L72.5,379.5L894.5,379.5L894.5,329.5",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_module_cli_0",
+      "from": "node_user_app",
+      "to": "node_module_cli",
+      "d": "M1429.5,325.5L1429.5,419.5L2543.8,419.5L2543.8,480.5L2663.3,480.5L2663.3,1662.9L1904.7,1662.9L1904.7,1741.7",
+      "dashed": false
+    },
+    {
+      "id": "L_node_module_cli_node_cli_runtime_0",
+      "from": "node_module_cli",
+      "to": "node_cli_runtime",
+      "d": "M1904.7,1810.3L1904.7,1894.1L1842.5,1894.1L1842.5,1920.1",
+      "dashed": false
+    },
+    {
+      "id": "L_node_flask_app_node_cli_runtime_0",
+      "from": "node_flask_app",
+      "to": "node_cli_runtime",
+      "d": "M1648.1,1315.9L1648.1,1354.7L1616.8,1354.7L1616.8,1662.9L1780.2,1662.9L1780.2,1894.1L1842.5,1894.1L1842.5,1920.1",
+      "dashed": false
+    },
+    {
+      "id": "L_node_user_app_node_flask_app_0",
+      "from": "node_user_app",
+      "to": "node_flask_app",
+      "d": "M1429.5,325.5L1429.5,419.5L289.8,419.5L289.8,480.5L361.8,480.5L361.8,938.9L1711,938.9L1711,1212.5L1648.1,1212.5L1648.1,1247.3",
+      "dashed": false
+    },
+    {
+      "id": "L_node_flask_app_node_wsgi_server_0",
+      "from": "node_flask_app",
+      "to": "node_wsgi_server",
+      "d": "M1648.1,1251.3L1648.1,1212.5L1711,1212.5L1711,938.9L1857.5,938.9L1857.5,877.9L1692,877.9L1692,320.7",
+      "dashed": false
+    }
+  ],
+  "labels": [
+    {
+      "id": "L_node_http_client_node_wsgi_server_0",
+      "text": "sends request",
+      "x": 1639.5,
+      "y": 198.3,
+      "w": 104.4,
+      "h": 21
+    },
+    {
+      "id": "L_node_wsgi_server_node_flask_app_0",
+      "text": "invokes callable",
+      "x": 1964.5,
+      "y": 668.7,
+      "w": 116.3,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_public_api_0",
+      "text": "imports APIs",
+      "x": 169.7,
+      "y": 668.7,
+      "w": 95.1,
+      "h": 21
+    },
+    {
+      "id": "L_node_public_api_node_flask_app_0",
+      "text": "exposes Flask",
+      "x": 1550.5,
+      "y": 1161.5,
+      "w": 106.1,
+      "h": 21
+    },
+    {
+      "id": "L_node_flask_app_node_sansio_app_0",
+      "text": "initializes and uses",
+      "x": 1629.8,
+      "y": 1384.7,
+      "w": 136.7,
+      "h": 21
+    },
+    {
+      "id": "L_node_sansio_app_node_werkzeug_0",
+      "text": "maintains URL rules",
+      "x": 2100.8,
+      "y": 668.7,
+      "w": 146.8,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_scaffold_0",
+      "text": "registers callbacks",
+      "x": 2267.6,
+      "y": 668.7,
+      "w": 135.3,
+      "h": 21
+    },
+    {
+      "id": "L_node_scaffold_node_sansio_app_0",
+      "text": "forwards registration",
+      "x": 1843.3,
+      "y": 1384.7,
+      "w": 148.4,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_blueprints_0",
+      "text": "defines blueprints",
+      "x": 2478.8,
+      "y": 668.7,
+      "w": 129.6,
+      "h": 21
+    },
+    {
+      "id": "L_node_blueprints_node_sansio_app_0",
+      "text": "applies registrations",
+      "x": 2108.5,
+      "y": 1384.7,
+      "w": 146.2,
+      "h": 21
+    },
+    {
+      "id": "L_node_flask_app_node_user_app_0",
+      "text": "dispatches endpoint",
+      "x": 1796.9,
+      "y": 668.7,
+      "w": 147.6,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_templating_0",
+      "text": "renders template",
+      "x": 740.1,
+      "y": 439.5,
+      "w": 124,
+      "h": 21
+    },
+    {
+      "id": "L_node_templating_node_contexts_0",
+      "text": "reads active context",
+      "x": 786.3,
+      "y": 696.7,
+      "w": 145.8,
+      "h": 21
+    },
+    {
+      "id": "L_node_templating_node_jinja2_0",
+      "text": "renders templates",
+      "x": 538.7,
+      "y": 439.5,
+      "w": 132,
+      "h": 21
+    },
+    {
+      "id": "L_node_templating_node_signals_0",
+      "text": "emits render signals",
+      "x": 524.5,
+      "y": 696.7,
+      "w": 145.7,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_json_api_0",
+      "text": "uses JSON helpers",
+      "x": 1146.6,
+      "y": 439.5,
+      "w": 141.6,
+      "h": 21
+    },
+    {
+      "id": "L_node_json_api_node_json_provider_0",
+      "text": "delegates JSON operations",
+      "x": 1051.5,
+      "y": 696.7,
+      "w": 199.8,
+      "h": 21
+    },
+    {
+      "id": "L_node_json_provider_node_flask_app_0",
+      "text": "creates response",
+      "x": 1088,
+      "y": 897.9,
+      "w": 126.4,
+      "h": 21
+    },
+    {
+      "id": "L_node_sessions_node_session_tags_0",
+      "text": "serializes session",
+      "x": 1501.6,
+      "y": 1843.1,
+      "w": 128.7,
+      "h": 21
+    },
+    {
+      "id": "L_node_sessions_node_itsdangerous_0",
+      "text": "protects cookies",
+      "x": 12,
+      "y": 897.9,
+      "w": 120.7,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_module_cli_0",
+      "text": "invokes module",
+      "x": 2605.3,
+      "y": 897.9,
+      "w": 115.2,
+      "h": 21
+    },
+    {
+      "id": "L_node_module_cli_node_cli_runtime_0",
+      "text": "calls CLI",
+      "x": 1872.2,
+      "y": 1843.1,
+      "w": 64.2,
+      "h": 21
+    },
+    {
+      "id": "L_node_flask_app_node_cli_runtime_0",
+      "text": "creates command group",
+      "x": 1528.3,
+      "y": 1621.9,
+      "w": 176.3,
+      "h": 21
+    },
+    {
+      "id": "L_node_user_app_node_flask_app_0",
+      "text": "returns handler result",
+      "x": 284.8,
+      "y": 668.7,
+      "w": 153.7,
+      "h": 21
+    },
+    {
+      "id": "L_node_flask_app_node_wsgi_server_0",
+      "text": "returns WSGI response",
+      "x": 1607,
+      "y": 668.7,
+      "w": 169.8,
+      "h": 21
+    }
+  ]
+}
