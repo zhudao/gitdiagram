@@ -10,7 +10,8 @@
 // and compares arm 1 (variant) with arm 0 (control). The same estimate over
 // 400 random reshuffles of the pages gives the range chance alone produces.
 
-import { spawnSync } from "node:child_process";
+import { pages, query } from "./search-pages";
+import cohort from "../../src/features/seo/project-titles.json";
 import {
   TITLE_TEST,
   titleTestArm,
@@ -33,55 +34,32 @@ const day = (iso: string, offset: number) => {
 };
 const today = new Date().toISOString().slice(0, 10);
 const postStart = day(startedOn, lagDays);
-const postEnd = day(today, -2); // Search Console lags about two days
+// Search Console can lag by more than two days. Only compare complete days.
+const dates = query(day(today, -14), today, "date");
+const postEnd = dates
+  .map((row) => row.keys[0]!)
+  .sort()
+  .at(-1);
+if (!postEnd) throw new Error("no finalized Search Console data");
 const postDays = (Date.parse(postEnd) - Date.parse(postStart)) / 86_400_000 + 1;
 if (postDays < 3)
   throw new Error(`too early: post period ${postStart}..${postEnd}`);
 const preEnd = day(startedOn, -1);
 const preStart = day(preEnd, -Math.max(postDays, 7) + 1);
 
-type Row = { keys: string[]; clicks: number; impressions: number };
-const NOT_REPOS = new Set([
-  "guides",
-  "compare",
-  "architecture",
-  "browse",
-  "api",
-  "blog",
-]);
-
-function pages(start: string, end: string) {
-  const body = JSON.stringify({
-    startDate: start,
-    endDate: end,
-    dimensions: ["page"],
-    rowLimit: 25000,
-  });
-  const run = spawnSync("gsc", ["query", body], {
-    encoding: "utf8",
-    maxBuffer: 1 << 28,
-  });
-  if (run.status !== 0)
-    throw new Error(`gsc failed (${run.status ?? run.error}): ${run.stderr}`);
-  const rows = (JSON.parse(run.stdout).rows ?? []) as Row[];
-  const out = new Map<
-    string,
-    { clicks: number; impressions: number; owner: string; repo: string }
-  >();
-  for (const row of rows) {
-    const match = /^https:\/\/gitdiagram\.com\/([^/]+)\/([^/?#.]+)$/.exec(
-      row.keys[0]!,
-    );
-    if (!match || NOT_REPOS.has(match[1]!)) continue;
-    const owner = decodeURIComponent(match[1]!);
-    const repo = decodeURIComponent(match[2]!);
-    out.set(`${owner}/${repo}`.toLowerCase(), { ...row, owner, repo });
-  }
-  return out;
-}
-
 const pre = pages(preStart, preEnd);
 const post = pages(postStart, postEnd);
+
+// Once t2 begins, keep its entire cohort out of both sides of the t1 report.
+if (postEnd >= "2026-12-11") {
+  for (const key of cohort.flatMap(({ control, variant }) => [
+    control,
+    variant,
+  ])) {
+    pre.delete(key);
+    post.delete(key);
+  }
+}
 
 const MIN_IMPRESSIONS = 50;
 const WEIGHT_CAP = Math.sqrt(2000);
@@ -122,6 +100,8 @@ function estimate(arm: (owner: string, repo: string) => 0 | 1) {
 }
 
 const real = estimate((owner, repo) => titleTestArm(owner, repo, testId));
+if (real.pages.some((count) => !count))
+  throw new Error("not enough matching pages in both groups");
 const chance = Array.from(
   { length: 400 },
   (_, i) =>

@@ -1,4 +1,6 @@
+import { readSiteData } from "~/lib/read-site-data";
 import { ENGINE_VERSION, MASTER_GAIN, SFX_PEAK_DB, sfxGain } from "./engine";
+import { voiceClipUrl } from "./file-url";
 import { stretchChannels } from "./time-stretch";
 import type { StretchResponse } from "./time-stretch.worker";
 import type { VideoArtifact } from "./types";
@@ -17,16 +19,6 @@ export interface SfxCue {
 
 /** Sound is scheduled this far ahead of the call that starts it. */
 const START_DELAY = 0.05;
-
-function voiceClipUrl(artifact: VideoArtifact, index: number): string {
-  const params = new URLSearchParams({
-    username: artifact.meta.owner,
-    repo: artifact.meta.repo,
-    beat: String(index),
-    v: artifact.createdAt,
-  });
-  return `/api/video/audio?${params.toString()}`;
-}
 
 /** Work cut short because the player closed. */
 const closed = () => new DOMException("The player closed.", "AbortError");
@@ -133,6 +125,7 @@ export interface SharedAudioOutput {
 export class ExplainerAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  private readonly downloads = new AbortController();
   private voices: AudioBuffer[] = [];
   private effects = new Map<string, AudioBuffer>();
   private sources: AudioScheduledSourceNode[] = [];
@@ -143,8 +136,8 @@ export class ExplainerAudio {
   /** The latest time reported while playing; the clock never goes back. */
   private heard = 0;
   private playing = false;
-  /** Silenced by the player's mute key; the clock keeps running. */
-  private muted = false;
+  private volume = 1;
+  private output: GainNode | null = null;
   /** Video seconds per real second. */
   private rate = 1;
   /** The latest speed asked for; an older request still preparing yields. */
@@ -185,16 +178,28 @@ export class ExplainerAudio {
     compressor.threshold.value = -10;
     compressor.ratio.value = 4;
     this.master = context.createGain();
-    this.master.gain.value = this.muted ? 0 : MASTER_GAIN;
-    this.master
-      .connect(compressor)
-      .connect(this.shared?.destination ?? context.destination);
+    this.master.gain.value = MASTER_GAIN;
+    this.master.connect(compressor);
+    // Adjust the finished mix so the compressor never fights the slider.
+    // Reels have one volume control on the feed's shared output.
+    if (this.shared) compressor.connect(this.shared.destination);
+    else {
+      this.output = context.createGain();
+      this.output.gain.value = this.volume;
+      compressor.connect(this.output).connect(context.destination);
+    }
 
-    const decode = async (url: string) => {
-      const response = await fetch(url);
-      if (!response.ok)
-        throw new Error(`Audio ${url} failed (${response.status})`);
-      return context.decodeAudioData(await response.arrayBuffer());
+    const decode = async (url: string, timeout: number) => {
+      const data = await readSiteData(
+        url,
+        async (response) => {
+          if (!response.ok)
+            throw new Error(`Audio ${url} failed (${response.status})`);
+          return response.arrayBuffer();
+        },
+        { signal: this.downloads.signal, timeout },
+      );
+      return context.decodeAudioData(data);
     };
     const names = [...new Set(this.cues.map((cue) => cue.name))].filter(
       (name) => name in SFX_PEAK_DB,
@@ -202,33 +207,42 @@ export class ExplainerAudio {
     const [voices, effects] = await Promise.all([
       Promise.all(
         this.artifact.voices.map((_, index) =>
-          decode(voiceClipUrl(this.artifact, index)),
+          decode(voiceClipUrl(this.artifact, index), 60_000),
         ),
       ),
       Promise.all(
-        names.map(
-          async (name) =>
-            [
-              name,
-              await decode(
-                `${ENGINE}/assets/sfx/${name}.mp3?v=${ENGINE_VERSION}`,
-              ),
-            ] as const,
-        ),
+        names.map(async (name) => {
+          // A missing click or whoosh must never take the narration down.
+          try {
+            const buffer = await decode(
+              `${ENGINE}/assets/sfx/${name}.mp3?v=${ENGINE_VERSION}`,
+              4000,
+            );
+            return [name, buffer] as const;
+          } catch (error) {
+            if (this.downloads.signal.aborted) throw error;
+            console.warn(
+              `[gitdiagram] Could not load the ${name} sound effect:`,
+              error,
+            );
+            return null;
+          }
+        }),
       ),
     ]);
     this.voices = voices;
-    this.effects = new Map(effects);
+    this.effects = new Map(effects.filter((entry) => entry !== null));
   }
 
   get isPlaying() {
     return this.playing;
   }
 
-  /** Silences (or restores) every sound without pausing the video. */
-  setMuted(muted: boolean) {
-    this.muted = muted;
-    if (this.master) this.master.gain.value = muted ? 0 : MASTER_GAIN;
+  /** Smooth changes over a few milliseconds to avoid clicks during a drag. */
+  setVolume(volume: number) {
+    this.volume = volume;
+    if (this.output && this.context)
+      this.output.gain.setTargetAtTime(volume, this.context.currentTime, 0.005);
   }
 
   /**
@@ -424,6 +438,7 @@ export class ExplainerAudio {
   }
 
   dispose() {
+    this.downloads.abort();
     this.ticket++;
     this.playing = false;
     this.stopSources();
@@ -434,6 +449,7 @@ export class ExplainerAudio {
       if (this.context) this.context.onstatechange = null;
       void this.context?.close();
     }
+    this.output = null;
     this.master = null;
     this.context = null;
   }

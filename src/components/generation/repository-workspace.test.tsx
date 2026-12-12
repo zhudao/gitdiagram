@@ -70,6 +70,29 @@ const visible = (chart: string) =>
     "true",
   );
 
+const openVersions = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Info" }));
+  const trigger = screen.getByRole("button", { name: /^Version \d/ });
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(trigger);
+  return trigger;
+};
+const selectVersion = (number: number) => {
+  openVersions();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: new RegExp(`^Version ${number}`),
+      pressed: false,
+    }),
+  );
+  expect(screen.getByRole("button", { name: "Info" })).toHaveFocus();
+  expect(screen.queryByRole("region", { name: "Info" })).toBeNull();
+};
+const expectNoVersions = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Info" }));
+  expect(screen.queryByRole("button", { name: /^Version / })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Info" }));
+};
 describe("repository generation workspace", () => {
   it("tells the readout below when the stored diagram is drawn and when a run starts", () => {
     const { container, rerender } = render(
@@ -135,7 +158,7 @@ describe("repository generation workspace", () => {
     finish("old");
     expect(renders.get("old")?.zoomingEnabled).toBe(true);
   });
-  it("folds everything but Video into More on a phone", async () => {
+  it("keeps phone actions one tap away and reserves More for Regenerate", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"),
       addEventListener: () => {},
@@ -150,39 +173,35 @@ describe("repository generation workspace", () => {
       />,
     );
     finish("old");
-    expect(
-      screen.queryByRole("button", { name: "Export" }),
-    ).not.toBeInTheDocument();
-    const more = screen.getByRole("button", { name: "More" });
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    // A sheet from the bottom edge, loaded with the first press.
-    expect(
-      await screen.findByRole("dialog", { name: "More" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Download PNG" }),
-    ).toBeInTheDocument();
-    // A link once its address is ready.
+    const info = screen.getByRole("button", { name: "Info" });
+    const video = screen.getByRole("button", { name: "Video" });
+    const exportKey = screen.getByRole("button", { name: "Export" });
     expect(
       await screen.findByRole("link", { name: "Edit in Mermaid" }),
     ).toHaveAccessibleDescription(/may ask you to sign in/);
-    // Example diagrams keep Regenerate in its place, off, saying why.
-    expect(screen.getByRole("button", { name: "Regenerate" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    fireEvent.click(video);
+    expect(screen.getByText("explainer panel")).toBeVisible();
+    fireEvent.click(info);
+    expect(screen.queryByText("explainer panel")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Info" })).toBeVisible();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(info).toHaveFocus();
+    fireEvent.click(exportKey);
+    expect(screen.getByRole("button", { name: "Download PNG" })).toBeVisible();
+    const more = screen.getByRole("button", { name: "More" });
+    fireEvent.focusIn(more);
+    expect(exportKey).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    const regenerate = screen.getByRole("button", { name: "Regenerate" });
+    expect(regenerate).toHaveAttribute("aria-disabled", "true");
+    expect(regenerate).toHaveAccessibleDescription(
+      "Featured examples stay as they are.",
     );
-    expect(
-      screen.getByRole("button", { name: "Regenerate" }),
-    ).toHaveAccessibleDescription("Featured examples stay as they are.");
-    fireEvent.click(screen.getByRole("button", { name: /^Info/ }));
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    // More's row opens Info in the page.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.getByRole("region", { name: "Info" })).toHaveAttribute(
-      "data-open",
-      "true",
-    );
+    fireEvent.click(regenerate);
+    expect(props.onRegenerate).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(more).toHaveFocus();
   });
   it("keeps saved generation time and cost in Info, including after a cancelled replacement", () => {
     const savedAt = new Date("2026-09-18T08:32:40Z");
@@ -296,7 +315,95 @@ describe("repository generation workspace", () => {
     finish("new");
     visible("new");
     expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
-    expect(screen.queryByTestId("chart-old")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chart-old").parentElement).toHaveAttribute(
+      "inert",
+    );
+    expect(screen.queryByRole("button", { name: /^Version / })).toBeNull();
+    const trigger = openVersions();
+    expect(
+      screen.getByRole("button", { name: /Version 2 · Latest/, pressed: true }),
+    ).toBeVisible();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Version 1", pressed: false }),
+    );
+    visible("old");
+    expect(screen.getByTestId("chart-new").parentElement).toHaveAttribute(
+      "inert",
+    );
+    selectVersion(2);
+    visible("new");
+    expect(props.onRegenerate).toHaveBeenCalledTimes(1);
+  });
+  it("keeps the selected version on failure and through bounded history", () => {
+    const readme = { owner: "acme", repo: "demo" };
+    const view = (state: DiagramStreamState) => (
+      <RepositoryWorkspace
+        {...props}
+        overviewBelow
+        readme={readme}
+        state={state}
+      />
+    );
+    const { rerender, container } = render(view(cached));
+    finish("old");
+    expectNoVersions();
+    rerender(view({ ...cached, startedAt: 10, diagram: "new" }));
+    finish("new");
+    selectVersion(1);
+    visible("old");
+    expect(container.querySelector("[data-live-run]")).toHaveAttribute(
+      "data-live-run",
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.queryByText("README picture")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    rerender(
+      view({
+        status: "error",
+        startedAt: 20,
+        errorCode: "GENERATION_CANCELLED",
+        diagram: "partial",
+      }),
+    );
+    visible("old");
+    expect(screen.queryByTestId("chart-partial")).toBeNull();
+    selectVersion(2);
+    visible("new");
+    selectVersion(1);
+    rerender(view({ ...cached, startedAt: 30, diagram: "third" }));
+    finish("third");
+    visible("third");
+    selectVersion(2);
+    visible("new");
+    selectVersion(1);
+    rerender(view({ ...cached, startedAt: 40, diagram: "fourth" }));
+    finish("fourth");
+    visible("fourth");
+    expect(screen.queryByTestId("chart-new")).toBeNull();
+    expect(screen.getAllByTestId(/^chart-/)).toHaveLength(3);
+    selectVersion(1);
+    visible("old");
+    expect(props.onRegenerate).not.toHaveBeenCalled();
+  });
+  it("does not create versions from background updates", () => {
+    const { rerender } = render(
+      <RepositoryWorkspace {...props} state={cached} />,
+    );
+    finish("old");
+    rerender(
+      <RepositoryWorkspace
+        {...props}
+        state={{ ...cached, diagram: "synced" }}
+      />,
+    );
+    finish("synced");
+    visible("synced");
+    expectNoVersions();
   });
   it("requires a fresh render for identical output from another run", () => {
     const { rerender } = render(
@@ -312,6 +419,7 @@ describe("repository generation workspace", () => {
     expect(screen.getAllByTestId("chart-old")).toHaveLength(2);
     finish("old");
     expect(screen.getAllByTestId("chart-old")).toHaveLength(1);
+    expectNoVersions();
     expect(screen.getByRole("status")).toHaveTextContent("Diagram ready");
   });
   it.each(["GENERATION_CANCELLED", "STREAM_FAILED"])(
@@ -430,14 +538,20 @@ describe("repository generation workspace", () => {
     expect(
       screen.queryByRole("button", { name: /^Video/ }),
     ).not.toBeInTheDocument();
+    const preload = vi.fn();
     rerender(
       <RepositoryWorkspace
         {...props}
         state={cached}
         video={<p>explainer panel</p>}
+        preloadVideoPlayer={preload}
       />,
     );
     const toggle = screen.getByRole("button", { name: /^Video/ });
+    expect(preload).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(toggle);
+    fireEvent.focus(toggle);
+    expect(preload).toHaveBeenCalledTimes(2);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("explainer panel")).not.toBeInTheDocument();
     visible("old");

@@ -72,6 +72,7 @@ function stagingConfig(file) {
   const front = file === "wrangler.jsonc";
   const rest = { ...base, name: stagingName(base.name) };
   delete rest.routes;
+  delete rest.send_email;
   delete rest.tail_consumers;
   if (process.env.STAGING_KV_ID && base.kv_namespaces) {
     rest.kv_namespaces = base.kv_namespaces.map((namespace) =>
@@ -102,12 +103,14 @@ function stagingConfig(file) {
       bucket_name: "gitdiagram-staging",
     })),
     durable_objects: base.durable_objects && {
-      bindings: base.durable_objects.bindings.map((binding) => ({
-        ...binding,
-        ...(binding.script_name
-          ? { script_name: stagingName(binding.script_name) }
-          : {}),
-      })),
+      bindings: base.durable_objects.bindings
+        .filter((binding) => binding.name !== "RUNTIME_STATE")
+        .map((binding) => ({
+          ...binding,
+          ...(binding.script_name
+            ? { script_name: stagingName(binding.script_name) }
+            : {}),
+        })),
     },
     ...(front
       ? {

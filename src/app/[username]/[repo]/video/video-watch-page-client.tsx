@@ -1,12 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { IntentLink } from "~/components/intent-link";
 import type { CSSProperties } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { GitHubIcon } from "~/components/icons/github-icon";
 import styles from "~/components/explainer/explainer-video.module.css";
 import type { ExplainerVideoExtras } from "~/components/explainer/explainer-video";
+import { preloadVideo } from "~/components/explainer/preload-video";
 import { MoreVideos } from "~/components/explainer/more-videos";
 import { VideoChapters } from "~/components/explainer/video-chapters";
 import type { VideoArtifact } from "~/features/explainer/types";
@@ -47,10 +48,13 @@ function WaysOnward({
 }) {
   return (
     <nav className={className} aria-label="More about this repository">
-      <Link href={`/${username}/${repo}`} className={`e6-key ${styles.key}`}>
+      <IntentLink
+        href={`/${username}/${repo}`}
+        className={`e6-key ${styles.key}`}
+      >
         Open the interactive diagram
         <ArrowRight size={15} aria-hidden="true" />
-      </Link>
+      </IntentLink>
       <a
         href={`https://github.com/${username}/${repo}`}
         target="_blank"
@@ -93,14 +97,16 @@ export default function VideoWatchPageClient({
   name?: RepositoryName;
   initialVideo?: VideoArtifact | null;
 }) {
+  // Include the hints in the initial HTML, before the player code arrives.
+  if (initialVideo) preloadVideo(initialVideo);
   return (
     <main className={styles.watch}>
       <div className={`e6-slab ${styles.watchSlab}`}>
         <div className={styles.watchInner}>
-          <Link href="/videos" className={styles.watchBack}>
+          <IntentLink href="/videos" className={styles.watchBack}>
             <ArrowLeft size={14} aria-hidden="true" />
             All videos
-          </Link>
+          </IntentLink>
           <header className={styles.watchHead}>
             <div className={styles.watchCopy}>
               {/* The name breaks only after the slash; a part too long for
@@ -117,7 +123,7 @@ export default function VideoWatchPageClient({
                 }
               >
                 <h1 className={`e6-display ${styles.watchTitle}`}>
-                  <Link
+                  <IntentLink
                     href={`/${username}/${repo}`}
                     className={styles.watchTitleLink}
                   >
@@ -125,7 +131,7 @@ export default function VideoWatchPageClient({
                     <span className={styles.watchTitleSlash}>/</span>
                     <wbr />
                     <span className={styles.watchTitleName}>{name.repo}</span>
-                  </Link>
+                  </IntentLink>
                 </h1>
               </div>
               <p className={styles.watchSub}>explained in about a minute</p>

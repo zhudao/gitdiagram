@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { PlayerSkeleton } from "~/components/explainer/player-skeleton";
 import { ExternalLink, Key, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import type { DiagramStateResponse } from "~/features/diagram/types";
@@ -17,16 +17,20 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { isExampleRepo } from "~/lib/exampleRepos";
 import { repositoryName } from "~/lib/repository-name";
 import { VIDEOS_ENABLED } from "~/lib/video-flag";
+import { GitHubConnectLink } from "~/components/github-connect-link";
+import { getCredentialStatus } from "~/features/credentials/api";
+import { GITHUB_CONNECT_ENABLED } from "~/features/credentials/github-connect";
 import { githubAccessTitle } from "~/features/diagram/github-access";
 import controls from "~/components/generation/workspace.module.css";
 import { readyLazy } from "~/components/ready-lazy";
 
-const ExplainerVideo = dynamic(
+const ExplainerVideo = readyLazy(
   () =>
     import("~/components/explainer/explainer-video").then(
       (module) => module.ExplainerVideo,
     ),
-  { ssr: false },
+  "ExplainerVideo",
+  (failed) => <PlayerSkeleton failed={failed} />,
 );
 
 const loadApiKeyDialog = () =>
@@ -92,6 +96,7 @@ export default function RepoPageClient({
     handleCloseApiKeyDialog,
     handleOpenApiKeyDialog,
     handleRegenerate,
+    handleAccessSaved,
     handleCancel,
     handleDiagramRenderError,
     state,
@@ -117,6 +122,32 @@ export default function RepoPageClient({
     Boolean(error?.includes("API key")) ||
     Boolean(state.error?.includes("API key"));
   const showGithubAccessCta = Boolean(githubAccessTitle(state.errorCode));
+
+  const missingAccess =
+    connectResult?.status === "failed" && connectResult.reason === "no_access";
+  const directConnect =
+    GITHUB_CONNECT_ENABLED &&
+    (state.errorCode === "REPOSITORY_NOT_FOUND" ||
+      state.errorCode === "GITHUB_AUTH_REQUIRED" ||
+      (missingAccess && showGithubAccessCta));
+  // GitHub also returns "not found" when an existing installation does
+  // not include this repo. Offer to extend it without another sign-in.
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    if (!directConnect || showGithubAccess) return;
+    let current = true;
+    void getCredentialStatus()
+      .then((status) => {
+        if (current) setConnected(Boolean(status.githubAppConnected));
+      })
+      .catch(() => {
+        // Ordinary authorization still works if the status check fails.
+      });
+    return () => {
+      current = false;
+    };
+  }, [directConnect, showGithubAccess]);
+  const needsInstall = missingAccess || connected;
 
   // The stored layout fits only the stored diagram.
   const publicLayout = initialStateIsAuthoritative ? storedLayout : null;
@@ -162,6 +193,7 @@ export default function RepoPageClient({
           }
           publicLayout={publicLayout}
           firstDrawing={publicDrawing}
+          preloadVideoPlayer={ExplainerVideo.preload}
           video={
             VIDEOS_ENABLED ? (
               <ExplainerVideo
@@ -172,15 +204,53 @@ export default function RepoPageClient({
           }
           recovery={
             <>
-              {showGithubAccessCta && (
-                <button
-                  type="button"
-                  onClick={() => setShowGithubAccess(true)}
-                  className={`${controls.actionButton} ${controls.primary}`}
-                >
-                  <LockKeyhole size={14} aria-hidden="true" />
-                  Add GitHub access
-                </button>
+              {directConnect ? (
+                <div className={controls.accessActions}>
+                  <GitHubConnectLink
+                    repository={repository}
+                    install={needsInstall}
+                    className={`${controls.actionButton} ${controls.primary}`}
+                  />
+                  <div className={controls.accessLinks}>
+                    <button
+                      type="button"
+                      onClick={() => setShowGithubAccess(true)}
+                    >
+                      Access options
+                    </button>
+                    <a
+                      href={`https://github.com/${repository}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View on GitHub{" "}
+                      <ExternalLink size={13} aria-hidden="true" />
+                    </a>
+                  </div>
+                  <p className={controls.accessNote}>
+                    Read-only access to repos you choose. We save your public
+                    profile and may email you. The AI provider receives repo
+                    content.{" "}
+                    <a
+                      href="/privacy#continue-with-github"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Privacy
+                    </a>
+                  </p>
+                </div>
+              ) : (
+                showGithubAccessCta && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGithubAccess(true)}
+                    className={`${controls.actionButton} ${controls.primary}`}
+                  >
+                    <LockKeyhole size={14} aria-hidden="true" />
+                    Add GitHub access
+                  </button>
+                )
               )}
               {showApiKeyCta && (
                 <button
@@ -194,15 +264,17 @@ export default function RepoPageClient({
                   Use Your AI Key
                 </button>
               )}
-              <a
-                href={`https://github.com/${repository}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={controls.actionButton}
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                Open repository on GitHub
-              </a>
+              {!directConnect && (
+                <a
+                  href={`https://github.com/${repository}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={controls.actionButton}
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  Open repository on GitHub
+                </a>
+              )}
             </>
           }
         />
@@ -221,13 +293,16 @@ export default function RepoPageClient({
             connectError={
               connectResult?.status === "failed"
                 ? connectResult.reason
-                : undefined
+                : directConnect && connected
+                  ? "no_access"
+                  : undefined
             }
             onClose={() => {
               setShowGithubAccess(false);
+              if (missingAccess) setConnected(true);
               dismissConnectResult();
             }}
-            onSaved={() => void handleRegenerate()}
+            onSaved={handleAccessSaved}
           />
         )}
         <Toaster />

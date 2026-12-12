@@ -67,11 +67,13 @@ function previewConfig(file, { kvId } = {}) {
   const front = file === "wrangler.jsonc";
   const config = { ...base, name: previewName(base.name) };
   delete config.routes;
+  delete config.send_email;
   delete config.tail_consumers;
   config.workers_dev = false;
   config.vars = {
     ...base.vars,
     SITE_ORIGIN: ORIGIN,
+    PREVIEW_READ_ONLY: "1",
     ...(base.vars && "INDEXNOW_ENABLED" in base.vars
       ? { INDEXNOW_ENABLED: "" }
       : {}),
@@ -102,7 +104,7 @@ function previewConfig(file, { kvId } = {}) {
   if (base.durable_objects)
     config.durable_objects = {
       bindings: base.durable_objects.bindings.map((binding) =>
-        binding.script_name
+        binding.script_name && binding.name !== "RUNTIME_STATE"
           ? { ...binding, script_name: previewName(binding.script_name) }
           : binding,
       ),
@@ -113,8 +115,6 @@ function previewConfig(file, { kvId } = {}) {
       namespace_id: String(Number(limit.namespace_id) + 2000),
     }));
   if (front) {
-    // No diagram or video is made here (cloudflare/worker.ts).
-    config.vars.PREVIEW_READ_ONLY = "1";
     // The one-minute warm-up only: every other cron changes live data.
     config.triggers = { crons: ["* * * * *"] };
     delete config.containers;

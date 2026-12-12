@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -23,18 +24,15 @@ import { GenerationFeedback } from "./generation-feedback";
 import { RepositorySource } from "./repository-source";
 import { RepositoryToolbar } from "./repository-toolbar";
 import { useDiagramPresentation } from "./use-diagram-presentation";
-import {
-  FINE_POINTER,
-  NARROW_LAYOUT,
-  useDiagramMedia,
-  useDiagramMediaOnceKnown,
-} from "~/hooks/use-diagram-media";
+import { FINE_POINTER, useDiagramMedia } from "~/hooks/use-diagram-media";
 import styles from "./workspace.module.css";
 // The viewer is part of the page's own code (it was preloaded with it
 // anyway): loaded apart, it suspended on its first draw after a click
 // between pages and React held the reveal ~300 ms. Mermaid and ELK still
 // load only when a diagram has no stored layout.
-import MermaidChart from "~/components/mermaid-diagram";
+import DiagramViewer from "~/components/mermaid-diagram";
+
+const MermaidChart = memo(DiagramViewer);
 
 export function RepositoryWorkspace({
   repository,
@@ -47,6 +45,7 @@ export function RepositoryWorkspace({
   regenerateDisabled = false,
   recovery,
   video,
+  preloadVideoPlayer,
   readme,
   overviewBelow = false,
   publicDiagram = null,
@@ -64,6 +63,8 @@ export function RepositoryWorkspace({
   recovery?: ReactNode;
   /** Optional explainer video panel; the diagram stays the default view. */
   video?: ReactNode;
+  /** Load just the player code on intent. Media waits for the click. */
+  preloadVideoPlayer?: () => void;
   /** A stored public diagram, which the Export menu offers for READMEs. */
   readme?: { owner: string; repo: string };
   /**
@@ -87,6 +88,9 @@ export function RepositoryWorkspace({
 }) {
   const {
     presented,
+    versions,
+    viewingPrevious,
+    selectVersion,
     result,
     layers,
     ready,
@@ -118,8 +122,6 @@ export function RepositoryWorkspace({
   // With a mouse the diagram is explored in the page; on a touch screen it
   // is read in the page and explored full screen.
   const finePointer = useDiagramMedia(FINE_POINTER);
-  // Unknown on the server: its HTML has both sets of keys (the toolbar).
-  const narrow = useDiagramMediaOnceKnown(NARROW_LAYOUT);
   const [expanded, setExpanded] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
@@ -134,7 +136,10 @@ export function RepositoryWorkspace({
   const focusResult = useRef(false);
   const historyId = useId();
   const historyVisible = toolbarVisible && showHistory;
-  const storedOverviewBelow = overviewBelow && state.startedAt === undefined;
+  const showStoredReadout =
+    state.startedAt === undefined ||
+    (viewingPrevious && presented?.state.startedAt === undefined && !active);
+  const storedOverviewBelow = overviewBelow && showStoredReadout;
   const runSlab = !presented && hasGeneration;
   // The stored diagram's connections are listed under the workspace: Info
   // points there (opening that list) instead of repeating it.
@@ -169,6 +174,8 @@ export function RepositoryWorkspace({
       />
     </>
   ) : null;
+  const expand = useCallback(() => setExpanded(true), []);
+  const collapse = useCallback(() => setExpanded(false), []);
   // The PNG export draws what is on screen: the visible layer's carving.
   // Its painter loads with the first export, not with the page.
   const getDiagram = useCallback(async () => {
@@ -219,7 +226,7 @@ export function RepositoryWorkspace({
       // (readout.module.css): it waits for the stored diagram to be drawn and
       // steps aside once a new run starts on the page.
       data-opening={waiting}
-      data-live-run={state.startedAt !== undefined}
+      data-live-run={!showStoredReadout}
     >
       {/* A run with nothing to carve yet sits on a lit slab. Otherwise the
           name and keys sit on the page, and the diagram, across the page,
@@ -242,22 +249,31 @@ export function RepositoryWorkspace({
               diagram={result.diagram}
               historyId={historyId}
               historyVisible={historyVisible}
-              toggleHistory={() => setShowHistory((value) => !value)}
+              toggleHistory={() => {
+                setShowVideo(false);
+                setShowHistory((value) => !value);
+              }}
               closeHistory={() => setShowHistory(false)}
               infoPanel={infoPanel}
-              narrow={narrow}
+              versions={versions}
+              selectedVersion={presented?.number}
+              onSelectVersion={selectVersion}
               onRegenerate={regenerateDiagram}
               regenerateDisabled={regenerateDisabled}
               regenerateRef={regenerate}
               getDiagram={getDiagram}
               pending={!presented}
-              readme={readme}
+              readme={viewingPrevious ? undefined : readme}
               video={
                 video
                   ? {
                       id: videoId,
                       open: videoVisible,
-                      toggle: () => setShowVideo((value) => !value),
+                      preload: preloadVideoPlayer,
+                      toggle: () => {
+                        setShowHistory(false);
+                        setShowVideo((value) => !value);
+                      },
                     }
                   : undefined
               }
@@ -296,6 +312,7 @@ export function RepositoryWorkspace({
                     stopRef={stop}
                     onCancel={cancelGeneration}
                     onRetry={regenerateDiagram}
+                    editable={state.errorCode === "REPOSITORY_NOT_FOUND"}
                   />
                 )}
                 <GenerationFeedback
@@ -311,7 +328,9 @@ export function RepositoryWorkspace({
           </div>
         </div>
         <span className="sr-only" role="status">
-          {announcement}
+          {ready && versions.length > 1
+            ? `Viewing diagram version ${presented?.number}`
+            : announcement}
         </span>
         <div
           className={cn(styles.diagram, waiting && "e6-slab")}
@@ -331,7 +350,11 @@ export function RepositoryWorkspace({
                 className={styles.graphLayer}
                 data-diagram-visible={visible}
                 // Taking the server's drawing's place: at once, no fade.
-                data-instant={(drawnByServer && !hasGeneration) || undefined}
+                data-instant={
+                  versions.length > 1 ||
+                  (drawnByServer && !hasGeneration) ||
+                  undefined
+                }
                 aria-hidden={!visible}
                 inert={!visible}
               >
@@ -353,8 +376,8 @@ export function RepositoryWorkspace({
                   drawnAlready={drawnByServer}
                   zoomingEnabled={finePointer}
                   expanded={expanded && visible}
-                  onExpand={() => setExpanded(true)}
-                  onCollapse={() => setExpanded(false)}
+                  onExpand={expand}
+                  onCollapse={collapse}
                   title={repository}
                   containerClassName={styles.chart}
                   lampRef={slab}

@@ -161,6 +161,29 @@ describe("useDiagram", () => {
     expect(result.current.diagram).toContain("flowchart TD");
   });
 
+  it("checks for a saved private diagram after access is granted before generating again", async () => {
+    runGeneration.mockRejectedValueOnce(
+      new DiagramStreamHttpError("Check access", 404, "REPOSITORY_NOT_FOUND"),
+    );
+    const { result } = renderHook(() => useDiagram("acme", "demo"));
+    await waitFor(() =>
+      expect(result.current.state.errorCode).toBe("REPOSITORY_NOT_FOUND"),
+    );
+    getDiagramState.mockResolvedValueOnce({
+      diagram: "flowchart TD\nA-->B",
+      visibility: "private",
+      latestSessionAudit: null,
+      graph: null,
+      lastSuccessfulAt: "2026-03-28T12:00:00.000Z",
+    });
+    await act(() => result.current.handleAccessSaved());
+    expect(result.current.state.status).toBe("complete");
+    expect(result.current.state.errorCode).toBeUndefined();
+    expect(result.current.state.startedAt).toBeUndefined();
+    expect(getDiagramState).toHaveBeenCalledTimes(2);
+    expect(runGeneration).toHaveBeenCalledOnce();
+  });
+
   it("renders an old diagram without surfacing a latest failed audit on refresh", async () => {
     const { result } = renderHook(() =>
       useDiagram("acme", "demo", {
@@ -661,7 +684,11 @@ describe("useDiagram analytics", () => {
     expect(events("diagram_generated")).toEqual([
       expect.objectContaining({ repo: null, is_private: true, byok: false }),
     ]);
+    const onStoredError = vi.fn();
+    window.addEventListener("gitdiagram:stored-render-error", onStoredError);
     act(() => result.current.handleDiagramRenderError("Parse error: secret"));
+    window.removeEventListener("gitdiagram:stored-render-error", onStoredError);
+    expect(onStoredError).not.toHaveBeenCalled();
     expect(events("diagram_render_failed")).toEqual([
       {
         repo: null,
@@ -757,8 +784,12 @@ describe("useDiagram analytics", () => {
       useDiagram("acme", "demo", storedDiagram, true),
     );
     await waitFor(() => expect(result.current.loading).toBe(false));
+    const onStoredError = vi.fn();
+    window.addEventListener("gitdiagram:stored-render-error", onStoredError);
     act(() => result.current.handleDiagramRenderError("Parse error on line 3"));
     act(() => result.current.handleDiagramRenderError("Parse error on line 3"));
+    window.removeEventListener("gitdiagram:stored-render-error", onStoredError);
+    expect(onStoredError).toHaveBeenCalledTimes(1);
 
     expect(events("diagram_render_failed")).toEqual([
       {

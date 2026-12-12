@@ -44,6 +44,12 @@
     "binding": "ASSETS",
     "html_handling": "none",
   },
+  "send_email": [
+    {
+      "name": "VIDEO_FEEDBACK_EMAIL",
+      "allowed_sender_addresses": ["feedback@mail.gitdiagram.com"],
+    },
+  ],
   "services": [
     // Calls the app makes to itself (the revalidation queue, the container's
     // page refresh) enter through the site's Worker, as a visitor's would.
@@ -96,6 +102,11 @@
   // binding here.
   "durable_objects": {
     "bindings": [
+      {
+        "name": "RUNTIME_STATE",
+        "class_name": "RuntimeState",
+        "script_name": "gitdiagram-state",
+      },
       {
         "name": "NEXT_CACHE_DO_QUEUE",
         "class_name": "DOQueueHandler",
