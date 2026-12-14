@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagramStreamState } from "~/features/diagram/types";
 import { RepositoryWorkspace } from "./repository-workspace";
 
@@ -42,6 +42,15 @@ vi.mock("~/components/mermaid-diagram", () => ({
     );
   },
 }));
+// jsdom answers media queries as a desktop with a mouse. These tests start
+// from a touch screen; the ones about a mouse or a phone stub their own.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
 afterEach(() => {
   cleanup();
   renders.clear();
@@ -158,7 +167,7 @@ describe("repository generation workspace", () => {
     finish("old");
     expect(renders.get("old")?.zoomingEnabled).toBe(true);
   });
-  it("keeps phone actions one tap away and reserves More for Regenerate", async () => {
+  it("keeps phone actions one tap away and confirms before regenerating", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"),
       addEventListener: () => {},
@@ -188,12 +197,12 @@ describe("repository generation workspace", () => {
     expect(info).toHaveFocus();
     fireEvent.click(exportKey);
     expect(screen.getByRole("button", { name: "Download PNG" })).toBeVisible();
-    const more = screen.getByRole("button", { name: "More" });
-    fireEvent.focusIn(more);
+    const trigger = screen.getByRole("button", { name: "Regenerate" });
+    fireEvent.focusIn(trigger);
     expect(exportKey).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    const regenerate = screen.getByRole("button", { name: "Regenerate" });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const regenerate = screen.getByRole("button", { name: "Regenerate now" });
     expect(regenerate).toHaveAttribute("aria-disabled", "true");
     expect(regenerate).toHaveAccessibleDescription(
       "Featured examples stay as they are.",
@@ -201,7 +210,7 @@ describe("repository generation workspace", () => {
     fireEvent.click(regenerate);
     expect(props.onRegenerate).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(more).toHaveFocus();
+    expect(trigger).toHaveFocus();
   });
   it("keeps saved generation time and cost in Info, including after a cancelled replacement", () => {
     const savedAt = new Date("2026-09-18T08:32:40Z");
@@ -280,10 +289,10 @@ describe("repository generation workspace", () => {
       <RepositoryWorkspace {...props} state={cached} />,
     );
     finish("old");
-    // Regenerate is a row under More, on a desktop as on a phone.
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    screen.getByRole("button", { name: "Regenerate" }).focus();
+    // Regenerate asks before using a run, on a desktop as on a phone.
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    screen.getByRole("button", { name: "Regenerate now" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate now" }));
     expect(props.onRegenerate).toHaveBeenCalledOnce();
     rerender(
       <RepositoryWorkspace
@@ -314,7 +323,7 @@ describe("repository generation workspace", () => {
     );
     finish("new");
     visible("new");
-    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Regenerate" })).toHaveFocus();
     expect(screen.getByTestId("chart-old").parentElement).toHaveAttribute(
       "inert",
     );
@@ -453,9 +462,9 @@ describe("repository generation workspace", () => {
       expect(
         screen.getByRole("button", { name: "Export" }),
       ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
       expect(
-        screen.getByRole("button", { name: "Regenerate" }),
+        screen.getByRole("button", { name: "Regenerate now" }),
       ).toBeInTheDocument();
     },
   );
@@ -592,22 +601,24 @@ describe("repository generation workspace", () => {
       <RepositoryWorkspace {...props} regenerateDisabled state={cached} />,
     );
     finish("old");
-    // An example diagram has More like any other, with Regenerate off
+    // An example diagram has the same trigger, with confirmation off
     // and the reason under it.
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    const off = screen.getByRole("button", { name: "Regenerate" });
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    const off = screen.getByRole("button", { name: "Regenerate now" });
     expect(off).toHaveAttribute("aria-disabled", "true");
     expect(off).toHaveAccessibleDescription(
       "Featured examples stay as they are.",
     );
     fireEvent.click(off);
     expect(props.onRegenerate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     rerender(<RepositoryWorkspace {...props} state={cached} />);
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(
-      screen.getByRole("button", { name: "Regenerate" }),
-    ).toHaveAccessibleDescription("Draws it again from the latest code.");
+      screen.getByRole("button", { name: "Regenerate now" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Regenerate now" }),
+    ).toHaveAccessibleDescription("Uses one run to draw the latest code.");
   });
 });
